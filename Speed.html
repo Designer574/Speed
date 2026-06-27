@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GPS Speedometer Tracker</title>
+<style>
+body{font-family:Arial,sans-serif;background:#0f172a;color:#fff;padding:20px}
+.card{background:#1e293b;border-radius:12px;padding:15px;margin:12px 0}
+.gauge{width:260px;height:260px;border-radius:50%;margin:auto;position:relative;
+background:conic-gradient(#22c55e 0 180deg,#facc15 180deg 260deg,#ef4444 260deg 360deg)}
+.gauge:before{content:'';position:absolute;inset:30px;background:#0f172a;border-radius:50%}
+.needle{position:absolute;width:5px;height:105px;background:white;left:127px;bottom:130px;
+transform-origin:bottom center;transform:rotate(-135deg)}
+.center{position:absolute;width:18px;height:18px;background:white;border-radius:50%;left:121px;top:121px}
+.speed{text-align:center;font-size:42px;font-weight:bold}
+input,button{padding:10px;border:none;border-radius:8px}
+button{background:#22c55e;color:#fff}
+.alert{display:none;background:#dc2626;padding:10px;border-radius:8px}
+</style>
+</head>
+<body>
+<h1>🚀 GPS Speedometer Tracker</h1>
+<div class="card">
+<div class="gauge"><div id="needle" class="needle"></div><div class="center"></div></div>
+<div class="speed" id="speed">0.0</div>
+<div style="text-align:center">km/h</div>
+</div>
+
+<div class="card">
+Speed Limit: <input id="limit" type="number" value="20">
+<button onclick="startTracking()">Start Tracking</button>
+<div id="alert" class="alert">🚨 Speed Limit Exceeded</div>
+</div>
+
+<div class="card">Distance: <span id="distance">0.00 km</span></div>
+<div class="card">Max Speed: <span id="max">0.0 km/h</span></div>
+
+<script>
+let last=null,lastTime=null,total=0,maxSpeed=0;
+
+function distance(lat1,lon1,lat2,lon2){
+ const R=6371000,p=Math.PI/180;
+ const dLat=(lat2-lat1)*p,dLon=(lon2-lon1)*p;
+ const a=Math.sin(dLat/2)**2+Math.cos(lat1*p)*Math.cos(lat2*p)*Math.sin(dLon/2)**2;
+ return 2*R*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+
+function updateGauge(speed){
+ let angle=Math.max(-135,Math.min(135,(speed/200)*270-135));
+ document.getElementById('needle').style.transform='rotate('+angle+'deg)';
+}
+
+function startTracking(){
+ navigator.geolocation.watchPosition(function(pos){
+   const lat=pos.coords.latitude;
+   const lon=pos.coords.longitude;
+   const now=Date.now();
+   let speed=0;
+
+   if(last){
+      const m=distance(last.lat,last.lon,lat,lon);
+      const sec=(now-lastTime)/1000;
+      speed=(m/sec)*3.6;
+      total+=m/1000;
+   }
+
+   last={lat,lon};
+   lastTime=now;
+
+   if(!isFinite(speed)) speed=0;
+
+   maxSpeed=Math.max(maxSpeed,speed);
+
+   document.getElementById('speed').textContent=speed.toFixed(1);
+   document.getElementById('distance').textContent=total.toFixed(2)+' km';
+   document.getElementById('max').textContent=maxSpeed.toFixed(1)+' km/h';
+
+   updateGauge(speed);
+
+   const limit=parseFloat(document.getElementById('limit').value||0);
+   document.getElementById('alert').style.display=(limit>0 && speed>limit)?'block':'none';
+ },
+ function(err){
+   alert('GPS Error: '+err.message+'\nUpload to HTTPS site and allow location permission.');
+ },
+ {enableHighAccuracy:true,maximumAge:0,timeout:30000});
+}
+</script>
+</body>
+</html>
